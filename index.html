@@ -104,51 +104,67 @@
 
 <script>
     const SHEET_ID = "1-PdZjzl0VhYWmZpECE-CgTQfua-UdGZsGjArJJMHQYI";
-    const SHEET_URL = `https://google.com{SHEET_ID}/gviz/tq?tqx=out:json`;
+    const SHEET_URL = "https://google.com" + SHEET_ID + "/gviz/tq?tqx=out:json";
 
     let products = [];
     let cart = [];
     let selectedCat = "All";
     let selectedBrand = "All";
 
+    function getVal(cells, idx) {
+        if (!cells || !cells.at(idx) || cells.at(idx).v === null || cells.at(idx).v === undefined) return "";
+        return String(cells.at(idx).v).trim();
+    }
+
     async function loadFromGoogleSheet() {
-        document.getElementById('loadingMsg').style.display = 'block';
+        const loader = document.getElementById('loadingMsg');
+        loader.style.display = 'block';
+        loader.innerText = "Products load ho rahe hain...";
         try {
-            const res = await fetch(SHEET_URL);
+            const res = await fetch(SHEET_URL + "&t=" + Date.now());
             const text = await res.text();
-            const json = JSON.parse(text.substring(47).slice(0, -2));
+            const startIdx = text.indexOf("{");
+            const endIdx = text.lastIndexOf("}");
+            const json = JSON.parse(text.substring(startIdx, endIdx + 1));
             const rows = json.table.rows;
 
             products = [];
             rows.forEach((r, index) => {
                 const c = r.c;
-                if (c && c && c && c) {
-                    const cat = String(c.v || "").trim();
-                    const brand = String(c.v || "").trim();
-                    const name = String(c.v || "").trim();
-                    if (cat.toLowerCase() === "category" && brand.toLowerCase() === "brand") return;
-                    if (!name) return;
+                const cat = getVal(c, 0);
+                const brand = getVal(c, 1);
+                const name = getVal(c, 2);
+                
+                if (cat.toLowerCase() === "category" && brand.toLowerCase() === "brand") return;
+                if (!name) return;
 
-                    const ml = c && c.v ? String(c.v).trim() : "";
-                    const mrp = c && c.v ? Number(c.v) : 0;
-                    const price = c && c.v ? Number(c.v) : mrp;
-                    let img = c && c.v ? String(c.v).trim() : "";
-                    
-                    // Convert Google Drive share link to direct image link if needed
-                    if (img.includes("://google.com")) {
-                        const fileId = img.split("/d/").split("/");
-                        img = `https://google.com{fileId}`;
+                const ml = getVal(c, 3);
+                const mrp = Number(getVal(c, 4)) || 0;
+                const price = Number(getVal(c, 5)) || mrp;
+                let img = getVal(c, 6);
+
+                if (img.includes("://google.com")) {
+                    const parts = img.split("/d/");
+                    if (parts.length > 1) {
+                        const fileId = parts.at(1).split("/").at(0);
+                        img = "https://google.com" + fileId;
                     }
-                    if (!img) img = "https://placeholder.com" + encodeURIComponent(brand + " " + name);
-
-                    products.push({ id: index + 1, category: cat, brand, name, ml, mrp, price, img });
                 }
+                if (!img) {
+                    img = "https://placehold.co" + encodeURIComponent(brand + "\n" + name);
+                }
+
+                products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, mrp: mrp, price: price, img: img });
             });
 
-            document.getElementById('loadingMsg').style.display = 'none';
+            if (products.length === 0) {
+                loader.innerText = "Sheet mein abhi koi product nahi mila!";
+            } else {
+                loader.style.display = 'none';
+            }
             initUI();
         } catch (err) {
-            document.getElementById('loadingMsg').innerText = "Network error! Internet check karke Refresh dabayein.";
+            loader.innerText = "Error: Sheet public nahi hai ya internet slow hai.";
         }
     }
 
@@ -158,6 +174,3 @@
         catContainer.innerHTML = `<div class="chip ${selectedCat === 'All' ? 'active' : ''}" onclick="filterCategory('All')">All</div>` +
             categories.map(c => `<div class="chip ${selectedCat === c ? 'active' : ''}" onclick="filterCategory('${c}')">${c}</div>`).join('');
 
-        const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
-        const brandContainer = document.getElementById('brandList');
-        brandContainer.innerHTML = `<div class="chip brand-chip ${selectedBrand === 'All' ? 'active' : ''}" onclick="filterBrand('All')">All Brands</div>` +
