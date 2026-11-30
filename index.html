@@ -16,7 +16,7 @@
         header { background: var(--primary); color: white; padding: 15px; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 8px rgba(0,0,0,0.15); }
         .top-bar { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
         .shop-title { font-size: 20px; font-weight: 800; }
-        .admin-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; }
+        .refresh-btn { background: rgba(255,255,255,0.2); border: none; color: white; padding: 6px 12px; border-radius: 6px; font-size: 12px; font-weight: bold; }
         .search-box { width: 100%; padding: 10px 15px; border-radius: 20px; border: none; font-size: 14px; outline: none; }
 
         .section-title { font-size: 15px; font-weight: 700; padding: 12px 15px 6px; color: #444; }
@@ -52,6 +52,7 @@
         .whatsapp-btn { background: #25D366; color: white; width: 100%; padding: 12px; border: none; border-radius: 10px; font-size: 16px; font-weight: 700; margin-top: 10px; }
         .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
         .qty-controls button { padding: 4px 10px; margin: 0 4px; border: 1px solid #ccc; background: #f9f9f9; border-radius: 4px; font-weight: bold; }
+        .loader { text-align: center; padding: 40px 20px; color: #666; font-weight: 600; }
     </style>
 </head>
 <body>
@@ -59,7 +60,7 @@
 <header>
     <div class="top-bar">
         <div class="shop-title">💄 J J Cosmetics</div>
-        <button class="admin-btn" onclick="openAdminLogin()">⚙️ Owner Edit</button>
+        <button class="refresh-btn" onclick="loadFromGoogleSheet()">↻ Refresh</button>
     </div>
     <input type="text" id="searchInput" class="search-box" placeholder="Brand ya product search karein..." oninput="renderProducts()">
 </header>
@@ -70,6 +71,7 @@
 <div class="section-title">Categories</div>
 <div class="scroll-row" id="categoryList"></div>
 
+<div id="loadingMsg" class="loader">Products load ho rahe hain...</div>
 <div class="grid" id="productGrid"></div>
 
 <div class="cart-bar" id="cartBar" onclick="openCart()">
@@ -100,278 +102,62 @@
     </div>
 </div>
 
-<!-- IPHONE ADMIN MODAL -->
-<div class="modal" id="adminModal">
-    <div class="modal-box">
-        <div class="modal-header">
-            <h3>📱 iPhone Owner Panel</h3>
-            <button class="close-btn" onclick="closeModal('adminModal')">✕</button>
-        </div>
-
-        <div style="background:#f9f9f9; padding:10px; border-radius:10px; margin-bottom:15px;">
-            <label>Nayi Category Add Karein</label>
-            <div style="display:flex; gap:8px;">
-                <input type="text" id="newCatName" placeholder="e.g. Bridal Kits" style="margin:0;">
-                <button onclick="addCategory()" style="background:#111; color:white; border:none; padding:0 15px; border-radius:8px; font-weight:bold;">Add</button>
-            </div>
-        </div>
-
-        <h4>Naya Product Add Karein</h4>
-        <label>Category Chunein</label>
-        <select id="prodCat"></select>
-
-        <label>Brand Ka Naam (e.g. O3+, Lotus, Recode)</label>
-        <input type="text" id="prodBrand" placeholder="Brand name likhein">
-
-        <label>Product Ka Naam</label>
-        <input type="text" id="prodName" placeholder="e.g. Matte Compact Powder">
-
-        <label>Size / ML / Weight (e.g. 50ml, 100g)</label>
-        <input type="text" id="prodMl" placeholder="e.g. 50 ml">
-
-        <div style="display:flex; gap:10px;">
-            <div style="flex:1;">
-                <label>MRP (₹)</label>
-                <input type="number" id="prodMrp" placeholder="599">
-            </div>
-            <div style="flex:1;">
-                <label>Offer Price (₹)</label>
-                <input type="number" id="prodPrice" placeholder="399">
-            </div>
-        </div>
-
-        <label>Product Photo (iPhone Gallery se chunein)</label>
-        <input type="file" id="prodImgFile" accept="image/*" onchange="compressAndLoadImage(this)">
-        <input type="text" id="prodImgUrl" placeholder="Photo select karne par link yahan aayega">
-
-        <button class="add-btn" onclick="addProduct()" style="padding:12px; font-size:15px;">✅ Product Save Karein</button>
-
-        <hr style="margin:20px 0;">
-        <h4>Existing Products (Delete karne ke liye)</h4>
-        <div id="adminProductList" style="max-height:200px; overflow-y:auto; font-size:13px;"></div>
-    </div>
-</div>
-
 <script>
-    const SHOP_WHATSAPP = "918951525769";
-    const ADMIN_PIN = "1008";
+    const SHEET_ID = "1-PdZjzl0VhYWmZpECE-CgTQfua-UdGZsGjArJJMHQYI";
+    const SHEET_URL = `https://google.com{SHEET_ID}/gviz/tq?tqx=out:json`;
 
-    let defaultCategories = ["Makeup", "Hair Care", "Skin Care", "Salon and Parlor"];
-    let defaultProducts = [
-        { id: 1, category: "Skin Care", brand: "O3+", name: "Bridal Facial Kit", ml: "110g", mrp: 950, price: 699, img: "https://placeholder.com" },
-        { id: 2, category: "Makeup", brand: "Recode", name: "Ace of Base Grip Primer", ml: "30ml", mrp: 695, price: 450, img: "https://placeholder.com" },
-        { id: 3, category: "Hair Care", brand: "Lotus", name: "Anti-Dandruff Herbal Shampoo", ml: "200ml", mrp: 350, price: 249, img: "https://placeholder.com" },
-        { id: 4, category: "Salon and Parlor", brand: "Rica", name: "White Chocolate Wax", ml: "800ml", mrp: 1200, price: 899, img: "https://placeholder.com" }
-    ];
-
-    let categories = JSON.parse(localStorage.getItem('jj_cats')) || defaultCategories;
-    let products = JSON.parse(localStorage.getItem('jj_prods')) || defaultProducts;
+    let products = [];
     let cart = [];
     let selectedCat = "All";
     let selectedBrand = "All";
 
-    function saveData() {
+    async function loadFromGoogleSheet() {
+        document.getElementById('loadingMsg').style.display = 'block';
         try {
-            localStorage.setItem('jj_cats', JSON.stringify(categories));
-            localStorage.setItem('jj_prods', JSON.stringify(products));
+            const res = await fetch(SHEET_URL);
+            const text = await res.text();
+            const json = JSON.parse(text.substring(47).slice(0, -2));
+            const rows = json.table.rows;
+
+            products = [];
+            rows.forEach((r, index) => {
+                const c = r.c;
+                if (c && c && c && c) {
+                    const cat = String(c.v || "").trim();
+                    const brand = String(c.v || "").trim();
+                    const name = String(c.v || "").trim();
+                    if (cat.toLowerCase() === "category" && brand.toLowerCase() === "brand") return;
+                    if (!name) return;
+
+                    const ml = c && c.v ? String(c.v).trim() : "";
+                    const mrp = c && c.v ? Number(c.v) : 0;
+                    const price = c && c.v ? Number(c.v) : mrp;
+                    let img = c && c.v ? String(c.v).trim() : "";
+                    
+                    // Convert Google Drive share link to direct image link if needed
+                    if (img.includes("://google.com")) {
+                        const fileId = img.split("/d/").split("/");
+                        img = `https://google.com{fileId}`;
+                    }
+                    if (!img) img = "https://placeholder.com" + encodeURIComponent(brand + " " + name);
+
+                    products.push({ id: index + 1, category: cat, brand, name, ml, mrp, price, img });
+                }
+            });
+
+            document.getElementById('loadingMsg').style.display = 'none';
             initUI();
-        } catch (e) {
-            alert("Storage full ho gaya hai! Purane products delete karein.");
+        } catch (err) {
+            document.getElementById('loadingMsg').innerText = "Network error! Internet check karke Refresh dabayein.";
         }
     }
 
     function initUI() {
+        const categories = [...new Set(products.map(p => p.category).filter(Boolean))];
         const catContainer = document.getElementById('categoryList');
         catContainer.innerHTML = `<div class="chip ${selectedCat === 'All' ? 'active' : ''}" onclick="filterCategory('All')">All</div>` +
             categories.map(c => `<div class="chip ${selectedCat === c ? 'active' : ''}" onclick="filterCategory('${c}')">${c}</div>`).join('');
 
-        const brands = [...new Set(products.map(p => p.brand.trim()))];
+        const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
         const brandContainer = document.getElementById('brandList');
         brandContainer.innerHTML = `<div class="chip brand-chip ${selectedBrand === 'All' ? 'active' : ''}" onclick="filterBrand('All')">All Brands</div>` +
-            brands.map(b => `<div class="chip brand-chip ${selectedBrand === b ? 'active' : ''}" onclick="filterBrand('${b}')">${b}</div>`).join('');
-
-        document.getElementById('prodCat').innerHTML = categories.map(c => `<option value="${c}">${c}</option>`).join('');
-
-        renderProducts();
-        renderAdminList();
-    }
-
-    function filterCategory(cat) { selectedCat = cat; initUI(); }
-    function filterBrand(brand) { selectedBrand = brand; initUI(); }
-
-    function renderProducts() {
-        const query = document.getElementById('searchInput').value.toLowerCase();
-        const filtered = products.filter(p => {
-            const matchCat = selectedCat === "All" || p.category === selectedCat;
-            const matchBrand = selectedBrand === "All" || p.brand.toLowerCase() === selectedBrand.toLowerCase();
-            const matchSearch = p.name.toLowerCase().includes(query) || p.brand.toLowerCase().includes(query);
-            return matchCat && matchBrand && matchSearch;
-        });
-
-        const grid = document.getElementById('productGrid');
-        grid.innerHTML = filtered.map(p => {
-            const off = Math.round(((p.mrp - p.price) / p.mrp) * 100);
-            return `
-            <div class="card">
-                ${off > 0 ? `<div class="badge">${off}% OFF</div>` : ''}
-                <img src="${p.img}" alt="${p.name}">
-                <div class="card-body">
-                    <div>
-                        <div class="brand-tag">${p.brand}</div>
-                        <div class="prod-name">${p.name}</div>
-                        <div class="prod-ml">${p.ml}</div>
-                    </div>
-                    <div>
-                        <div class="price-row">
-                            <span class="offer-price">₹${p.price}</span>
-                            <span class="mrp">₹${p.mrp}</span>
-                        </div>
-                        <button class="add-btn" onclick="addToCart(${p.id})">+ Add to Cart</button>
-                    </div>
-                </div>
-            </div>`;
-        }).join('');
-    }
-
-    function addToCart(id) {
-        const prod = products.find(p => p.id === id);
-        const existing = cart.find(item => item.id === id);
-        if (existing) existing.qty++;
-        else cart.push({ ...prod, qty: 1 });
-        updateCartUI();
-    }
-
-    function updateCartUI() {
-        const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
-        const totalPrice = cart.reduce((sum, i) => sum + (i.price * i.qty), 0);
-        const bar = document.getElementById('cartBar');
-        bar.style.display = totalQty > 0 ? 'flex' : 'none';
-        document.getElementById('cartCount').innerText = totalQty;
-        document.getElementById('cartTotal').innerText = totalPrice;
-    }
-
-    function openCart() {
-        const container = document.getElementById('cartItemsContainer');
-        container.innerHTML = cart.map((item, idx) => `
-            <div class="cart-item">
-                <div><strong>${item.brand}</strong> - ${item.name} (${item.ml})<br><small>₹${item.price} x ${item.qty}</small></div>
-                <div class="qty-controls">
-                    <button onclick="changeQty(${idx}, -1)">-</button>
-                    <span>${item.qty}</span>
-                    <button onclick="changeQty(${idx}, 1)">+</button>
-                </div>
-            </div>
-        `).join('');
-        document.getElementById('cartModal').style.display = 'block';
-    }
-
-    function changeQty(idx, delta) {
-        cart[idx].qty += delta;
-        if (cart[idx].qty <= 0) cart.splice(idx, 1);
-        updateCartUI();
-        if (cart.length === 0) closeModal('cartModal');
-        else openCart();
-    }
-
-    function sendWhatsAppOrder() {
-        const name = document.getElementById('custName').value.trim();
-        const address = document.getElementById('custAddress').value.trim();
-        const payMode = document.getElementById('payMode').value;
-        if (!name || !address) return alert("Kripya apna Naam aur Address bharein!");
-
-        let msg = `*🛍️ New Order - J J Cosmetics*\n\n`;
-        let total = 0;
-        cart.forEach((i, index) => {
-            msg += `${index + 1}. *${i.brand}* ${i.name} (${i.ml}) - ${i.qty} pcs = ₹${i.price * i.qty}\n`;
-            total += i.price * i.qty;
-        });
-        msg += `\n*Total Bill: ₹${total}*\n*Payment:* ${payMode}\n\n*Customer Details:*\nName: ${name}\nAddress: ${address}`;
-
-        window.open(`https://wa.me/918951525769?text=${encodeURIComponent(msg)}`, '_blank');
-    }
-
-    function openAdminLogin() {
-        const pin = prompt("Owner PIN dalein (Default: 1234):");
-        if (pin === ADMIN_PIN) document.getElementById('adminModal').style.display = 'block';
-        else if (pin !== null) alert("Galat PIN!");
-    }
-
-    function addCategory() {
-        const val = document.getElementById('newCatName').value.trim();
-        if (val && !categories.includes(val)) {
-            categories.push(val);
-            document.getElementById('newCatName').value = "";
-            saveData();
-            alert("Category Add Ho Gayi!");
-        }
-    }
-
-    function compressAndLoadImage(element) {
-        const file = element.files;
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = function(event) {
-            const img = new Image();
-            img.onload = function() {
-                const canvas = document.createElement('canvas');
-                const MAX_WIDTH = 300;
-                const scaleSize = MAX_WIDTH / img.width;
-                canvas.width = MAX_WIDTH;
-                canvas.height = img.height * scaleSize;
-                const ctx = canvas.getContext('2d');
-                ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-                document.getElementById('prodImgUrl').value = canvas.toDataURL('image/jpeg', 0.7);
-            }
-            img.src = event.target.result;
-        }
-        reader.readAsDataURL(file);
-    }
-
-    function addProduct() {
-        const cat = document.getElementById('prodCat').value;
-        const brand = document.getElementById('prodBrand').value.trim();
-        const name = document.getElementById('prodName').value.trim();
-        const ml = document.getElementById('prodMl').value.trim();
-        const mrp = Number(document.getElementById('prodMrp').value);
-        const price = Number(document.getElementById('prodPrice').value);
-        const img = document.getElementById('prodImgUrl').value.trim() || "https://placeholder.com";
-
-        if (!brand || !name || !mrp || !price) return alert("Brand, Naam, MRP aur Offer Price bharna zaroori hai!");
-
-        products.unshift({ id: Date.now(), category: cat, brand, name, ml, mrp, price, img });
-        saveData();
-        alert("Product Successfully Add Ho Gaya!");
-        document.getElementById('prodBrand').value = "";
-        document.getElementById('prodName').value = "";
-        document.getElementById('prodMl').value = "";
-        document.getElementById('prodMrp').value = "";
-        document.getElementById('prodPrice').value = "";
-        document.getElementById('prodImgUrl').value = "";
-        document.getElementById('prodImgFile').value = "";
-    }
-
-    function renderAdminList() {
-        document.getElementById('adminProductList').innerHTML = products.map(p => `
-            <div style="display:flex; justify-content:space-between; padding:6px 0; border-bottom:1px solid #eee;">
-                <span><strong>${p.brand}</strong> - ${p.name} (₹${p.price})</span>
-                <button onclick="deleteProduct(${p.id})" style="color:red; border:none; background:none; font-weight:bold;">Delete</button>
-            </div>
-        `).join('');
-    }
-
-    function deleteProduct(id) {
-        if (confirm("Kya aap is product ko hatana chahte hain?")) {
-            products = products.filter(p => p.id !== id);
-            saveData();
-        }
-    }
-
-    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
-
-    if ('serviceWorker' in navigator) {
-        navigator.serviceWorker.register('sw.js');
-    }
-    initUI();
-</script>
-</body>
-</html>
