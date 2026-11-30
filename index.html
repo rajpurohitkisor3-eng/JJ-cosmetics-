@@ -154,7 +154,7 @@
 
 <script>
     const SHOP_WHATSAPP = "918951525769";
-    const ADMIN_PIN = "1234";
+    const ADMIN_PIN = "1008";
 
     let defaultCategories = ["Makeup", "Hair Care", "Skin Care", "Salon and Parlor"];
     let defaultProducts = [
@@ -287,7 +287,7 @@
         });
         msg += `\n*Total Bill: ₹${total}*\n*Payment:* ${payMode}\n\n*Customer Details:*\nName: ${name}\nAddress: ${address}`;
 
-        window.open(`https://wa.me{SHOP_WHATSAPP}?text=${encodeURIComponent(msg)}`, '_blank');
+        window.open(`https://wa.me/918951525769?text=${encodeURIComponent(msg)}`, '_blank');
     }
 
     function openAdminLogin() {
