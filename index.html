@@ -101,6 +101,23 @@
         </div>
     </div>
 </div>
+    <div class="modal" id="adminModal" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background:rgba(0,0,0,0.6); z-index:999; justify-content:center; align-items:flex-end;">
+    <div style="background:#fff; width:100%; max-width:500px; max-height:90vh; overflow-y:auto; border-radius:16px 16px 0 0; padding:18px;">
+        <div style="display:flex; justify-content:space-between; align-items:center; border-bottom:1px solid #eee; padding-bottom:10px; margin-bottom:12px;">
+            <h3 id="adminModalTitle">➕ Naya Product</h3>
+            <button onclick="document.getElementById('adminModal').style.display='none'" style="font-size:24px; background:none; border:none;">×</button>
+        </div>
+        <div style="margin-bottom:10px;"><label>Gallery se 1 Photo chunein</label><input type="file" id="admPhoto" accept="image/*" onchange="previewAdminPhoto(this)"><img id="admPhotoPreview" style="display:none; width:80px; height:80px; object-fit:contain; margin-top:6px;"></div>
+        <div style="margin-bottom:10px;"><label>Category *</label><input type="text" id="admCat" placeholder="Skin Care / Makeup"></div>
+        <div style="margin-bottom:10px;"><label>Brand *</label><input type="text" id="admBrand" placeholder="Lakme / Ponds"></div>
+        <div style="margin-bottom:10px;"><label>Product Name *</label><input type="text" id="admName" placeholder="Product ka naam"></div>
+        <div style="margin-bottom:10px;"><label>ML / Gram</label><input type="text" id="admMl" placeholder="100ml / 50g"></div>
+        <div style="margin-bottom:10px;"><label>MRP (₹) *</label><input type="number" id="admMrp" placeholder="199"></div>
+        <div style="margin-bottom:10px;"><label>Selling Price (₹) *</label><input type="number" id="admPrice" placeholder="150"></div>
+        <button id="saveProdBtn" onclick="saveAdminProduct()" style="width:100%; background:#c2185b; color:#fff; border:none; padding:12px; border-radius:8px; font-weight:bold; margin-top:10px;">💾 Save Karein</button>
+    </div>
+</div>
+
 <script>
     const WHATSAPP_NUMBER = "918951525769";
     const SHEET_ID = "1-PdZjzl0VhYWmZpECE-CgTQfua-UdGZsGjArJJMHQYI";
@@ -286,6 +303,100 @@
     }
 
     loadFromGoogleSheet();
+        const ADMIN_SCRIPT_URL = "https://script." + "google" + ".com/macros/s/AKfycbyLdN_DkCiWa3UWX9em4th1njP5g2FeilmLYcSlKwouQ0H2rZZcRB0M9FOnzy9AEcwq/exec";
+    let isAdmin = localStorage.getItem('jj_admin_unlocked') === '1';
+    let tapCount = 0, tapTimer = null, editIndex = -1, selectedPhotoBase64 = "";
+
+    function handleTitleTap() {
+        tapCount++;
+        clearTimeout(tapTimer);
+        tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+        if (tapCount >= 5) {
+            tapCount = 0;
+            if (isAdmin) {
+                if (confirm("Admin Mode band karna hai?")) { isAdmin = false; localStorage.removeItem('jj_admin_unlocked'); location.reload(); }
+            } else if (prompt("Admin PIN dalein:") === "1234") {
+                isAdmin = true; localStorage.setItem('jj_admin_unlocked', '1'); location.reload();
+            }
+        }
+    }
+
+    const _origRender = renderProducts;
+    renderProducts = function() {
+        _origRender();
+        document.getElementById('adminAddBtn').style.display = isAdmin ? 'inline-block' : 'none';
+        if (!isAdmin) return;
+        document.querySelectorAll('#productGrid .card').forEach(card => {
+            const titleEl = card.querySelector('.prod-title');
+            if (!titleEl) return;
+            const p = products.find(x => x.name === titleEl.innerText);
+            if (!p) return;
+            const idx = products.indexOf(p);
+            const bar = document.createElement('div');
+            bar.style = "display:flex; gap:5px; margin-top:6px; border-top:1px dashed #ddd; padding-top:6px;";
+            bar.innerHTML = `<button onclick="openAdminModal(${idx})" style="flex:1; background:#1976d2; color:#fff; border:none; padding:5px; border-radius:4px; font-size:11px; font-weight:bold;">✏️ Edit</button>` +
+                            `<button onclick="toggleStock(${idx})" style="flex:1.2; background:#2e7d32; color:#fff; border:none; padding:5px; border-radius:4px; font-size:11px; font-weight:bold;">🔄 Stock</button>`;
+            card.appendChild(bar);
+        });
+    };
+
+    function openAdminModal(idx) {
+        editIndex = idx; selectedPhotoBase64 = ""; document.getElementById('admPhoto').value = "";
+        const prev = document.getElementById('admPhotoPreview');
+        if (idx === -1) {
+            document.getElementById('adminModalTitle').innerText = "➕ Naya Product";
+            ['admCat','admBrand','admName','admMl','admMrp','admPrice'].forEach(id => document.getElementById(id).value = '');
+            prev.style.display = 'none';
+        } else {
+            const p = products[idx];
+            document.getElementById('adminModalTitle').innerText = "✏️ Product Badlein";
+            document.getElementById('admCat').value = p.category; document.getElementById('admBrand').value = p.brand;
+            document.getElementById('admName').value = p.name; document.getElementById('admMl').value = p.ml;
+            document.getElementById('admMrp').value = p.mrp; document.getElementById('admPrice').value = p.price;
+            prev.src = p.img; prev.style.display = 'block';
+        }
+        document.getElementById('adminModal').style.display = 'flex';
+    }
+
+    function previewAdminPhoto(input) {
+        if (!input.files || !input.files[0]) return;
+        const r = new FileReader();
+        r.onload = e => {
+            const img = new Image();
+            img.onload = () => {
+                const c = document.createElement('canvas'); const s = img.width > 700 ? 700 / img.width : 1;
+                c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                const d = c.toDataURL('image/jpeg', 0.78); selectedPhotoBase64 = d.split(',')[1];
+                document.getElementById('admPhotoPreview').src = d; document.getElementById('admPhotoPreview').style.display = 'block';
+            };
+            img.src = e.target.result;
+        };
+        r.readAsDataURL(input.files[0]);
+    }
+
+    async function saveAdminProduct() {
+        const brand = document.getElementById('admBrand').value.trim(), name = document.getElementById('admName').value.trim(), price = document.getElementById('admPrice').value.trim();
+        if (!brand || !name || !price) { alert("Brand, Name aur Price zaroori hai!"); return; }
+        const btn = document.getElementById('saveProdBtn'); btn.disabled = true; btn.innerText = "⏳ Save ho raha hai...";
+        await fetch(ADMIN_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({
+            action: editIndex === -1 ? "add" : "edit",
+            oldBrand: editIndex !== -1 ? products[editIndex].brand : "", oldName: editIndex !== -1 ? products[editIndex].name : "",
+            existingImg: editIndex !== -1 ? products[editIndex].img : "",
+            category: document.getElementById('admCat').value.trim() || "General", brand, name,
+            ml: document.getElementById('admMl').value.trim(), mrp: document.getElementById('admMrp').value.trim() || price,
+            price, imageBase64: selectedPhotoBase64
+        })});
+        document.getElementById('adminModal').style.display = 'none'; btn.disabled = false; btn.innerText = "💾 Save Karein";
+        setTimeout(() => loadFromGoogleSheet(), 1800);
+    }
+
+    async function toggleStock(idx) {
+        const p = products[idx];
+        const status = confirm(p.name + " ko 'Out of Stock' mark karein?\n(OK = Out of Stock, Cancel = In Stock)") ? "Out of Stock" : "In Stock";
+        await fetch(ADMIN_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "stock", oldBrand: p.brand, oldName: p.name, stock: status }) });
+        alert("Stock updated: " + status);
+    }
+
 </script>
 </body>
 </html>
