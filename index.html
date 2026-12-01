@@ -78,7 +78,6 @@
     <div>View Cart & Order ➔</div>
 </div>
 
-<!-- CART MODAL -->
 <div class="modal" id="cartModal">
     <div class="modal-box">
         <div class="modal-header">
@@ -100,16 +99,13 @@
         </div>
     </div>
 </div>
-
 <script>
-    // APNA WHATSAPP NUMBER YAHAN LIKHEIN (91 ke saath)
-    const WHATSAPP_NUMBER = "919999999999"; 
-    
+    const WHATSAPP_NUMBER = "918951525769";
     const SHEET_ID = "1-PdZjzl0VhYWmZpECE-CgTQfua-UdGZsGjArJJMHQYI";
-    const SHEET_URL = `https://google.com{SHEET_ID}/gviz/tq?tqx=out:json`;
+    const SHEET_URL = "https://google.com" + SHEET_ID + "/gviz/tq?tqx=out:json";
 
-    let products = [];
-    let cart = [];
+    let products = new Array();
+    let cart = new Array();
     let selectedCat = "All";
     let selectedBrand = "All";
 
@@ -130,13 +126,13 @@
             const json = JSON.parse(text.substring(startIdx, endIdx + 1));
             const rows = json.table.rows;
 
-            products = [];
+            products = new Array();
             rows.forEach((r, index) => {
                 const c = r.c;
                 const cat = getVal(c, 0);
                 const brand = getVal(c, 1);
                 const name = getVal(c, 2);
-                
+
                 if (cat.toLowerCase() === "category" && brand.toLowerCase() === "brand") return;
                 if (!name) return;
 
@@ -145,15 +141,15 @@
                 const price = Number(getVal(c, 5)) || mrp;
                 let img = getVal(c, 6);
 
-                if (img.includes("drive.google.com")) {
+                if (img.includes("://google.com")) {
                     const parts = img.split("/d/");
                     if (parts.length > 1) {
                         const fileId = parts[1].split("/")[0];
-                        img = `https://googleusercontent.com{fileId}`;
+                        img = "https://://google.com/uc?export=view&id=" + fileId;
                     }
                 }
                 if (!img) {
-                    img = `https://placehold.co{encodeURIComponent(brand + "\n" + name)}`;
+                    img = "https://placehold.co" + encodeURIComponent(brand + " " + name);
                 }
 
                 products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, mrp: mrp, price: price, img: img });
@@ -174,4 +170,106 @@
     function initUI() {
         const brands = ["All", ...new Set(products.map(p => p.brand).filter(Boolean))];
         const brandContainer = document.getElementById('brandList');
-        brandContainer.innerHTML = brands.map(b => 
+        brandContainer.innerHTML = brands.map(b =>
+            '<div class="chip brand-chip ' + (selectedBrand === b ? 'active' : '') + '" onclick="filterBrand(\'' + b.replace(/'/g, "\\'") + '\')">' + b + '</div>'
+        ).join('');
+
+        const cats = ["All", ...new Set(products.map(p => p.category).filter(Boolean))];
+        const catContainer = document.getElementById('categoryList');
+        catContainer.innerHTML = cats.map(c =>
+            '<div class="chip ' + (selectedCat === c ? 'active' : '') + '" onclick="filterCat(\'' + c.replace(/'/g, "\\'") + '\')">' + c + '</div>'
+        ).join('');
+
+        renderProducts();
+    }
+
+    function filterBrand(b) { selectedBrand = b; initUI(); }
+    function filterCat(c) { selectedCat = c; initUI(); }
+
+    function renderProducts() {
+        const q = document.getElementById('searchInput').value.toLowerCase();
+        const grid = document.getElementById('productGrid');
+
+        const filtered = products.filter(p => {
+            const matchBrand = selectedBrand === "All" || p.brand === selectedBrand;
+            const matchCat = selectedCat === "All" || p.category === selectedCat;
+            const matchSearch = p.name.toLowerCase().includes(q) || p.brand.toLowerCase().includes(q);
+            return matchBrand && matchCat && matchSearch;
+        });
+
+        grid.innerHTML = filtered.map(p => {
+            const disc = p.mrp > p.price ? Math.round(((p.mrp - p.price) / p.mrp) * 100) : 0;
+            const badgeHtml = disc > 0 ? '<div class="badge">' + disc + '% OFF</div>' : '';
+            const mrpHtml = p.mrp > p.price ? '<span class="mrp">₹' + p.mrp + '</span>' : '';
+            return '<div class="card">' + badgeHtml +
+                '<img src="' + p.img + '" alt="' + p.name + '" onerror="this.src=\'https://placehold.coNo+Image\'">' +
+                '<div class="card-body"><div><div class="brand-tag">' + p.brand + '</div>' +
+                '<div class="prod-name">' + p.name + '</div><div class="prod-ml">' + p.ml + '</div></div>' +
+                '<div><div class="price-row"><span class="offer-price">₹' + p.price + '</span>' + mrpHtml + '</div>' +
+                '<button class="add-btn" onclick="addToCart(' + p.id + ')">+ Add to Cart</button></div></div></div>';
+        }).join('');
+    }
+
+    function addToCart(id) {
+        const prod = products.find(p => p.id === id);
+        const existing = cart.find(item => item.id === id);
+        if (existing) { existing.qty += 1; } else { cart.push({ ...prod, qty: 1 }); }
+        updateCartBar();
+    }
+
+    function updateCartBar() {
+        const bar = document.getElementById('cartBar');
+        const totalItems = cart.reduce((sum, item) => sum + item.qty, 0);
+        const totalPrice = cart.reduce((sum, item) => sum + (item.price * item.qty), 0);
+        if (totalItems > 0) {
+            bar.style.display = 'flex';
+            document.getElementById('cartCount').innerText = totalItems;
+            document.getElementById('cartTotal').innerText = totalPrice;
+        } else { bar.style.display = 'none'; }
+    }
+
+    function openCart() {
+        const container = document.getElementById('cartItemsContainer');
+        if (cart.length === 0) { container.innerHTML = "Cart khaali hai."; }
+        else {
+            container.innerHTML = cart.map((item, idx) =>
+                '<div class="cart-item"><div><strong>' + item.name + '</strong><br>' +
+                '<small>₹' + item.price + ' x ' + item.qty + ' = ₹' + (item.price * item.qty) + '</small></div>' +
+                '<div class="qty-controls"><button onclick="changeQty(' + idx + ', -1)">-</button><span>' + item.qty + '</span>' +
+                '<button onclick="changeQty(' + idx + ', 1)">+</button></div></div>'
+            ).join('');
+        }
+        document.getElementById('cartModal').style.display = 'block';
+    }
+
+    function closeModal(id) { document.getElementById(id).style.display = 'none'; }
+
+    function changeQty(idx, delta) {
+        cart[idx].qty += delta;
+        if (cart[idx].qty <= 0) cart.splice(idx, 1);
+        updateCartBar();
+        openCart();
+    }
+
+    function sendWhatsAppOrder() {
+        const name = document.getElementById('custName').value.trim();
+        const address = document.getElementById('custAddress').value.trim();
+        const payMode = document.getElementById('payMode').value;
+        if (!name || !address) { alert("Kripya apna Naam aur Address bharein!"); return; }
+        if (cart.length === 0) { alert("Cart mein koi product nahi hai!"); return; }
+
+        let msg = "*Naya Order - J J Cosmetics*%0A%0A";
+        let total = 0;
+        cart.forEach((item, i) => {
+            const sub = item.price * item.qty;
+            total += sub;
+            msg += (i + 1) + ". " + item.brand + " - " + item.name + " (" + item.ml + ") x " + item.qty + " = ₹" + sub + "%0A";
+        });
+        msg += "%0A*Total Amount: ₹" + total + "*%0A*Payment:* " + payMode + "%0A%0A*Customer:* " + name + "%0A*Address:* " + address;
+        window.open("https://wa.me" + WHATSAPP_NUMBER + "?text=" + msg, "_blank");
+    }
+
+    loadFromGoogleSheet();
+</script>
+</body>
+</html>
