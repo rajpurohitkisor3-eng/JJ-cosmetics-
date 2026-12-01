@@ -145,7 +145,7 @@
                 const price = Number(getVal(c, 5)) || mrp;
                 let img = getVal(c, 6);
 
-                if (img.includes("://google.com")) {
+                if (img.includes("drive.google.com")) {
                     const parts = img.split("/d/");
                     if (parts.length > 1) {
                         const fileId = parts[1].split("/")[0];
@@ -172,5 +172,6 @@
     }
 
     function initUI() {
-        const brands = [...new Set(products.map(p => p.brand).filter(Boolean))];
+        const brands = ["All", ...new Set(products.map(p => p.brand).filter(Boolean))];
         const brandContainer = document.getElementById('brandList');
+        brandContainer.innerHTML = brands.map(b => 
