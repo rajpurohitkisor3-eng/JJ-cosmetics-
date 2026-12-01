@@ -58,7 +58,9 @@
 
 <header>
     <div class="top-bar">
-        <div class="shop-title">💄 J J Cosmetics</div>
+                <div class="shop-title" onclick="handleTitleTap()" style="cursor:pointer; user-select:none;">💄 J J Cosmetics</div>
+        <button id="adminAddBtn" onclick="openAdminModal(-1)" style="display:none; background:#ffeb3b; color:#111; border:none; padding:6px 10px; border-radius:6px; font-weight:800; font-size:12px;">+ Add</button>
+
         <button class="refresh-btn" onclick="loadFromGoogleSheet()">↻ Refresh</button>
     </div>
     <input type="text" id="searchInput" class="search-box" placeholder="Brand ya product search karein..." oninput="renderProducts()">
