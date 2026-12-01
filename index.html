@@ -327,10 +327,9 @@
         document.getElementById('adminAddBtn').style.display = isAdmin ? 'inline-block' : 'none';
         if (!isAdmin) return;
         document.querySelectorAll('#productGrid .card').forEach(card => {
-            const titleEl = card.querySelector('.prod-title');
-            if (!titleEl) return;
-            const p = products.find(x => x.name === titleEl.innerText);
+                        const p = products.find(x => card.innerText.includes(x.name));
             if (!p) return;
+
             const idx = products.indexOf(p);
             const bar = document.createElement('div');
             bar.style = "display:flex; gap:5px; margin-top:6px; border-top:1px dashed #ddd; padding-top:6px;";
