@@ -230,7 +230,7 @@
             const badgeHtml = disc > 0 ? '<div class="badge">' + disc + '% OFF</div>' : '';
             const mrpHtml = p.mrp > p.price ? '<span class="mrp">₹' + p.mrp + '</span>' : '';
             return '<div class="card">' + badgeHtml +
-                '<img src="' + p.img + '" alt="' + p.name + '" onerror="this.src=\'https://placehold.coNo+Image\'">' +
+                '<img src="' + p.img + '" alt="' + p.name + '" onclick="openPhotoViewer([this.src],0)" style="cursor:zoom-in;" onerror="this.src=\'https://placehold.co/No+Image\'">' +
                 '<div class="card-body"><div><div class="brand-tag">' + p.brand + '</div>' +
                 '<div class="prod-name">' + p.name + '</div><div class="prod-ml">' + p.ml + '</div></div>' +
                 '<div><div class="price-row"><span class="offer-price">₹' + p.price + '</span>' + mrpHtml + '</div>' +
@@ -401,6 +401,42 @@
         alert("Stock updated: " + status);
     }
 
+ let galleryPhotos = [];
+let galleryIndex = 0;
+
+function openPhotoViewer(photos, index = 0) {
+    galleryPhotos = photos;
+    galleryIndex = index;
+    showGalleryPhoto();
+    document.getElementById("photoViewer").style.display = "flex";
+}
+
+function showGalleryPhoto() {
+    document.getElementById("fullPhoto").src = galleryPhotos[galleryIndex];
+    document.getElementById("photoCounter").innerText =
+        (galleryIndex + 1) + " / " + galleryPhotos.length;
+}
+
+function changePhoto(direction) {
+    galleryIndex = (galleryIndex + direction + galleryPhotos.length) % galleryPhotos.length;
+    showGalleryPhoto();
+}
+
+function closePhotoViewer() {
+    document.getElementById("photoViewer").style.display = "none";
+}   
 </script>
+    <div id="photoViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:99999;align-items:center;justify-content:center;">
+
+<button onclick="closePhotoViewer()" style="position:absolute;top:20px;right:20px;color:white;font-size:32px;background:none;border:none;">✕</button>
+
+<button onclick="changePhoto(-1)" style="position:absolute;left:10px;color:white;font-size:30px;background:none;border:none;">❮</button>
+
+<img id="fullPhoto" style="max-width:100%;max-height:85vh;object-fit:contain;">
+
+<button onclick="changePhoto(1)" style="position:absolute;right:10px;color:white;font-size:30px;background:none;border:none;">❯</button>
+
+<div id="photoCounter" style="position:absolute;bottom:25px;color:white;"></div>
+</div>
 </body>
 </html>
