@@ -53,7 +53,7 @@
         .qty-controls button { padding: 4px 10px; margin: 0 4px; border: 1px solid #ccc; background: #f9f9f9; border-radius: 4px; font-weight: bold; cursor: pointer; }
         .loader { text-align: center; padding: 40px 20px; color: #666; font-weight: 600; }
         /* Mobile Edit Form Fix */
-.modal {
+#adminModal {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
@@ -64,16 +64,18 @@
     z-index: 99999 !important;
 }
 
-.modal > div {
+#adminModal > div {
     width: 100% !important;
     max-width: 600px !important;
     margin: 0 auto !important;
     box-sizing: border-box !important;
 }
 
-.modal input,
-.modal select,
-.modal textarea {
+#adminModal input,
+#adminModal select,
+#adminModal textarea {
+
+
     width: 100% !important;
     max-width: 100% !important;
     box-sizing: border-box !important;
