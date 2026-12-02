@@ -52,34 +52,26 @@
         .cart-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid #f0f0f0; font-size: 14px; }
         .qty-controls button { padding: 4px 10px; margin: 0 4px; border: 1px solid #ccc; background: #f9f9f9; border-radius: 4px; font-weight: bold; cursor: pointer; }
         .loader { text-align: center; padding: 40px 20px; color: #666; font-weight: 600; }
-        /* Mobile Edit Form Fix */
+        /* Mobile Full-Screen Fix */
 #adminModal {
     position: fixed !important;
     inset: 0 !important;
     width: 100vw !important;
     height: 100vh !important;
-    padding: 12px !important;
+    padding: 0 !important;
     overflow-y: auto !important;
-    box-sizing: border-box !important;
     z-index: 99999 !important;
 }
-
 #adminModal > div {
     width: 100% !important;
-    max-width: 600px !important;
-    margin: 0 auto !important;
-    box-sizing: border-box !important;
-}
-
-#adminModal input,
-#adminModal select,
-#adminModal textarea {
-
-
-    width: 100% !important;
     max-width: 100% !important;
+    min-height: 100vh !important;
+    border-radius: 0 !important;
+    margin: 0 !important;
     box-sizing: border-box !important;
 }
+
+
     </style>
 </head>
 <body>
@@ -140,7 +132,7 @@
 <input type="file" id="admPhoto" accept="image/*" multiple onchange="previewAdminPhotos(this)">
 <div id="admPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>
 </div>
-</div>
+
         <div style="margin-bottom:10px;"><label>Category *</label><input type="text" id="admCat" placeholder="Skin Care / Makeup"></div>
         <div style="margin-bottom:10px;"><label>Brand *</label><input type="text" id="admBrand" placeholder="Lakme / Ponds"></div>
         <div style="margin-bottom:10px;"><label>Product Name *</label><input type="text" id="admName" placeholder="Product ka naam"></div>
