@@ -187,20 +187,16 @@
                 const ml = getVal(c, 3);
                 const mrp = Number(getVal(c, 4)) || 0;
                 const price = Number(getVal(c, 5)) || mrp;
-                let img = getVal(c, 6);
+                let rawImg = getVal(c, 6);
+let imgs = rawImg ? rawImg.split(",").map(u => u.trim()).filter(Boolean) : [];
+if (imgs.length === 0) {
+            imgs = ["https://placehold." + "co/400x400?text=" + encodeURIComponent(brand + " " + name)];
 
-                if (img.includes("://google.com")) {
-                    const parts = img.split("/d/");
-                    if (parts.length > 1) {
-                        const fileId = parts[1].split("/")[0];
-                        img = "https://://google.com/uc?export=view&id=" + fileId;
-                    }
-                }
-                if (!img) {
-                    img = "https://placehold.co" + encodeURIComponent(brand + " " + name);
-                }
+}
+let img = imgs[0];
 
-                products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, mrp: mrp, price: price, img: img });
+products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, mrp: mrp, price: price, img: img, imgs: imgs });
+
             });
 
             if (products.length === 0) {
@@ -250,7 +246,9 @@
             const badgeHtml = disc > 0 ? '<div class="badge">' + disc + '% OFF</div>' : '';
             const mrpHtml = p.mrp > p.price ? '<span class="mrp">₹' + p.mrp + '</span>' : '';
             return '<div class="card">' + badgeHtml +
-                '<img src="' + p.img + '" alt="' + p.name + '" onclick="openPhotoViewer([this.src],0)" style="cursor:zoom-in;" onerror="this.src=\'https://placehold.co/No+Image\'">' +
+                                '<img src="' + p.img + '" alt="' + p.name + '" onclick=\'openPhotoViewer(' + JSON.stringify(p.imgs) + ',0)\' style="cursor:zoom-in;" onerror="this.src=\'https://placehold.\'+\'co/400x400?text=No+Image\'">' +
+
+
                 '<div class="card-body"><div><div class="brand-tag">' + p.brand + '</div>' +
                 '<div class="prod-name">' + p.name + '</div><div class="prod-ml">' + p.ml + '</div></div>' +
                 '<div><div class="price-row"><span class="offer-price">₹' + p.price + '</span>' + mrpHtml + '</div>' +
@@ -330,7 +328,8 @@
     loadFromGoogleSheet();
         const ADMIN_SCRIPT_URL = "https://script." + "google" + ".com/macros/s/AKfycbyLdN_DkCiWa3UWX9em4th1njP5g2FeilmLYcSlKwouQ0H2rZZcRB0M9FOnzy9AEcwq/exec";
     let isAdmin = localStorage.getItem('jj_admin_unlocked') === '1';
-    let tapCount = 0, tapTimer = null, editIndex = -1, selectedPhotoBase64 = "";
+
+        let tapCount = 0, tapTimer = null, editIndex = -1, selectedPhotosBase64 = [];
 
     function handleTitleTap() {
         tapCount++;
@@ -352,67 +351,105 @@
         document.getElementById('adminAddBtn').style.display = isAdmin ? 'inline-block' : 'none';
         if (!isAdmin) return;
         document.querySelectorAll('#productGrid .card').forEach(card => {
-                        const p = products.find(x => card.innerText.includes(x.name));
+            const p = products.find(x => card.innerText.includes(x.name));
             if (!p) return;
 
             const idx = products.indexOf(p);
             const bar = document.createElement('div');
-            bar.style = "display:flex; gap:5px; margin-top:6px; border-top:1px dashed #ddd; padding-top:6px;";
-            bar.innerHTML = `<button onclick="openAdminModal(${idx})" style="flex:1; background:#1976d2; color:#fff; border:none; padding:5px; border-radius:4px; font-size:11px; font-weight:bold;">✏️ Edit</button>` +
-                            `<button onclick="toggleStock(${idx})" style="flex:1.2; background:#2e7d32; color:#fff; border:none; padding:5px; border-radius:4px; font-size:11px; font-weight:bold;">🔄 Stock</button>`;
+            bar.style = "display:flex; gap:5px; margin-top:6px; border-top:1px dashed #ddd; padding:6px;";
+            bar.innerHTML = `<button onclick="openAdminModal(${idx})" style="flex:1; background:#1976d2; color:#fff; border:none; padding:6px; border-radius:4px; font-size:11px; font-weight:bold;">✏️ Edit</button>` +
+                            `<button onclick="toggleStock(${idx})" style="flex:1.2; background:#2e7d32; color:#fff; border:none; padding:6px; border-radius:4px; font-size:11px; font-weight:bold;">🔄 Stock</button>`;
             card.appendChild(bar);
         });
     };
 
     function openAdminModal(idx) {
-        editIndex = idx; selectedPhotoBase64 = ""; document.getElementById('admPhoto').value = "";
+        editIndex = idx;
+        selectedPhotosBase64 = [];
+        document.getElementById('admPhoto').value = "";
         const prev = document.getElementById('admPhotoPreview');
+        prev.innerHTML = "";
         if (idx === -1) {
             document.getElementById('adminModalTitle').innerText = "➕ Naya Product";
             ['admCat','admBrand','admName','admMl','admMrp','admPrice'].forEach(id => document.getElementById(id).value = '');
-            prev.style.display = 'none';
         } else {
             const p = products[idx];
             document.getElementById('adminModalTitle').innerText = "✏️ Product Badlein";
-            document.getElementById('admCat').value = p.category; document.getElementById('admBrand').value = p.brand;
-            document.getElementById('admName').value = p.name; document.getElementById('admMl').value = p.ml;
-            document.getElementById('admMrp').value = p.mrp; document.getElementById('admPrice').value = p.price;
-            prev.src = p.img; prev.style.display = 'block';
+            document.getElementById('admCat').value = p.category;
+            document.getElementById('admBrand').value = p.brand;
+            document.getElementById('admName').value = p.name;
+            document.getElementById('admMl').value = p.ml;
+            document.getElementById('admMrp').value = p.mrp;
+            document.getElementById('admPrice').value = p.price;
+            (p.imgs || [p.img]).forEach(src => {
+                const im = document.createElement('img');
+                im.src = src;
+                im.style = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
+                prev.appendChild(im);
+            });
         }
-        document.getElementById('adminModal').style.display = 'flex';
+        document.getElementById('adminModal').style.display = 'block';
     }
 
-    function previewAdminPhoto(input) {
-        if (!input.files || !input.files[0]) return;
-        const r = new FileReader();
-        r.onload = e => {
-            const img = new Image();
-            img.onload = () => {
-                const c = document.createElement('canvas'); const s = img.width > 700 ? 700 / img.width : 1;
-                c.width = img.width * s; c.height = img.height * s; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
-                const d = c.toDataURL('image/jpeg', 0.78); selectedPhotoBase64 = d.split(',')[1];
-                document.getElementById('admPhotoPreview').src = d; document.getElementById('admPhotoPreview').style.display = 'block';
+    function previewAdminPhotos(input) {
+        selectedPhotosBase64 = [];
+        const prev = document.getElementById('admPhotoPreview');
+        prev.innerHTML = "";
+        if (!input.files || input.files.length === 0) return;
+        Array.from(input.files).forEach(file => {
+            const r = new FileReader();
+            r.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    const c = document.createElement('canvas');
+                    const s = img.width > 700 ? 700 / img.width : 1;
+                    c.width = img.width * s;
+                    c.height = img.height * s;
+                    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+                    const d = c.toDataURL('image/jpeg', 0.78);
+                    selectedPhotosBase64.push(d.split(',')[1]);
+                    const im = document.createElement('img');
+                    im.src = d;
+                    im.style = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
+                    prev.appendChild(im);
+                };
+                img.src = e.target.result;
             };
-            img.src = e.target.result;
-        };
-        r.readAsDataURL(input.files[0]);
+            r.readAsDataURL(file);
+        });
     }
 
     async function saveAdminProduct() {
-        const brand = document.getElementById('admBrand').value.trim(), name = document.getElementById('admName').value.trim(), price = document.getElementById('admPrice').value.trim();
+        const brand = document.getElementById('admBrand').value.trim();
+        const name = document.getElementById('admName').value.trim();
+        const price = document.getElementById('admPrice').value.trim();
         if (!brand || !name || !price) { alert("Brand, Name aur Price zaroori hai!"); return; }
-        const btn = document.getElementById('saveProdBtn'); btn.disabled = true; btn.innerText = "⏳ Save ho raha hai...";
-        await fetch(ADMIN_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({
-            action: editIndex === -1 ? "add" : "edit",
-            oldBrand: editIndex !== -1 ? products[editIndex].brand : "", oldName: editIndex !== -1 ? products[editIndex].name : "",
-            existingImg: editIndex !== -1 ? products[editIndex].img : "",
-            category: document.getElementById('admCat').value.trim() || "General", brand, name,
-            ml: document.getElementById('admMl').value.trim(), mrp: document.getElementById('admMrp').value.trim() || price,
-            price, imageBase64: selectedPhotoBase64
-        })});
-        document.getElementById('adminModal').style.display = 'none'; btn.disabled = false; btn.innerText = "💾 Save Karein";
-        setTimeout(() => loadFromGoogleSheet(), 1800);
+        const btn = document.getElementById('saveProdBtn');
+        btn.disabled = true;
+        btn.innerText = "⏳ Save ho raha hai...";
+        await fetch(ADMIN_SCRIPT_URL, {
+            method: "POST",
+            mode: "no-cors",
+            headers: { "Content-Type": "text/plain" },
+            body: JSON.stringify({
+                action: editIndex === -1 ? "add" : "edit",
+                oldBrand: editIndex !== -1 ? products[editIndex].brand : "",
+                oldName: editIndex !== -1 ? products[editIndex].name : "",
+                existingImg: editIndex !== -1 ? (products[editIndex].imgs || [products[editIndex].img]).join(",") : "",
+                category: document.getElementById('admCat').value.trim() || "General",
+                brand, name,
+                ml: document.getElementById('admMl').value.trim(),
+                mrp: document.getElementById('admMrp').value.trim() || price,
+                price,
+                imagesBase64: selectedPhotosBase64
+            })
+        });
+        document.getElementById('adminModal').style.display = 'none';
+        btn.disabled = false;
+        btn.innerText = "💾 Save Karein";
+        setTimeout(() => loadFromGoogleSheet(), 2200);
     }
+
 
     async function toggleStock(idx) {
         const p = products[idx];
