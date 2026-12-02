@@ -107,7 +107,12 @@
             <h3 id="adminModalTitle">➕ Naya Product</h3>
             <button onclick="document.getElementById('adminModal').style.display='none'" style="font-size:24px; background:none; border:none;">×</button>
         </div>
-        <div style="margin-bottom:10px;"><label>Gallery se 1 Photo chunein</label><input type="file" id="admPhoto" accept="image/*" onchange="previewAdminPhoto(this)"><img id="admPhotoPreview" style="display:none; width:80px; height:80px; object-fit:contain; margin-top:6px;"></div>
+        <div style="margin-bottom:10px;">
+<label>Gallery se Multiple Photos Chunein</label>
+<input type="file" id="admPhoto" accept="image/*" multiple onchange="previewAdminPhotos(this)">
+<div id="admPhotoPreview" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px;"></div>
+</div>
+</div>
         <div style="margin-bottom:10px;"><label>Category *</label><input type="text" id="admCat" placeholder="Skin Care / Makeup"></div>
         <div style="margin-bottom:10px;"><label>Brand *</label><input type="text" id="admBrand" placeholder="Lakme / Ponds"></div>
         <div style="margin-bottom:10px;"><label>Product Name *</label><input type="text" id="admName" placeholder="Product ka naam"></div>
