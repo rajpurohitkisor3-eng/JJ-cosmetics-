@@ -358,17 +358,59 @@ products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, 
             const bar = document.createElement('div');
             bar.style = "display:flex; gap:5px; margin-top:6px; border-top:1px dashed #ddd; padding:6px;";
             bar.innerHTML = `<button onclick="openAdminModal(${idx})" style="flex:1; background:#1976d2; color:#fff; border:none; padding:6px; border-radius:4px; font-size:11px; font-weight:bold;">✏️ Edit</button>` +
-                            `<button onclick="toggleStock(${idx})" style="flex:1.2; background:#2e7d32; color:#fff; border:none; padding:6px; border-radius:4px; font-size:11px; font-weight:bold;">🔄 Stock</button>`;
+                            `<button onclick="toggleStock(${idx})" style="flex:1.2; background:#2e7d32; color:#fff; border:none; padding:6px; border-radius:4px; font-size:11px; font-weight:bold;">🔄 Stock</button>` +
+                            `<button onclick="deleteProduct(${idx})" style="background:#d32f2f; color:#fff; border:none; padding:6px 8px; border-radius:4px; font-size:11px; font-weight:bold;">🗑️</button>`;
             card.appendChild(bar);
         });
     };
 
+    let currentExistingImgs = [];
+
+    function renderAdminPhotoPreviews() {
+        const prev = document.getElementById('admPhotoPreview');
+        prev.innerHTML = "";
+        
+        // 1. Purani saved photos (har photo par laal '×' delete button)
+        currentExistingImgs.forEach((src, i) => {
+            const box = document.createElement('div');
+            box.style = "position:relative; display:inline-block;";
+            box.innerHTML = `<img src="${src}" style="width:65px; height:65px; object-fit:cover; border-radius:8px; border:1px solid #ccc;">` +
+                            `<button type="button" onclick="removeExistingPhoto(${i})" style="position:absolute; top:-6px; right:-6px; background:#d32f2f; color:#fff; border:2px solid #fff; width:22px; height:22px; border-radius:50%; font-size:13px; font-weight:bold; line-height:1; cursor:pointer;">×</button>`;
+            prev.appendChild(box);
+        });
+
+        // 2. Nayi chuni hui photos (har photo par laal '×' delete button)
+        selectedPhotosBase64.forEach((b64, i) => {
+            const box = document.createElement('div');
+            box.style = "position:relative; display:inline-block;";
+            box.innerHTML = `<img src="data:image/jpeg;base64,${b64}" style="width:65px; height:65px; object-fit:cover; border-radius:8px; border:2px solid #2e7d32;">` +
+                            `<button type="button" onclick="removeNewPhoto(${i})" style="position:absolute; top:-6px; right:-6px; background:#d32f2f; color:#fff; border:2px solid #fff; width:22px; height:22px; border-radius:50%; font-size:13px; font-weight:bold; line-height:1; cursor:pointer;">×</button>`;
+            prev.appendChild(box);
+        });
+
+        // 3. Aakhir me '+' (Plus) box jisse seedhe aur photos add kar sakein
+        const addBox = document.createElement('div');
+        addBox.onclick = () => document.getElementById('admPhoto').click();
+        addBox.style = "width:65px; height:65px; border:2px dashed #d81b60; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:28px; color:#d81b60; font-weight:bold; cursor:pointer; background:#fff0f5;";
+        addBox.innerText = "+";
+        prev.appendChild(addBox);
+    }
+
+    function removeExistingPhoto(i) {
+        currentExistingImgs.splice(i, 1);
+        renderAdminPhotoPreviews();
+    }
+
+    function removeNewPhoto(i) {
+        selectedPhotosBase64.splice(i, 1);
+        renderAdminPhotoPreviews();
+    }
+
     function openAdminModal(idx) {
         editIndex = idx;
         selectedPhotosBase64 = [];
+        currentExistingImgs = [];
         document.getElementById('admPhoto').value = "";
-        const prev = document.getElementById('admPhotoPreview');
-        prev.innerHTML = "";
         if (idx === -1) {
             document.getElementById('adminModalTitle').innerText = "➕ Naya Product";
             ['admCat','admBrand','admName','admMl','admMrp','admPrice'].forEach(id => document.getElementById(id).value = '');
@@ -381,20 +423,13 @@ products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, 
             document.getElementById('admMl').value = p.ml;
             document.getElementById('admMrp').value = p.mrp;
             document.getElementById('admPrice').value = p.price;
-            (p.imgs || [p.img]).forEach(src => {
-                const im = document.createElement('img');
-                im.src = src;
-                im.style = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
-                prev.appendChild(im);
-            });
+            currentExistingImgs = [...(p.imgs || [p.img])].filter(u => !u.includes("placehold."));
         }
+        renderAdminPhotoPreviews();
         document.getElementById('adminModal').style.display = 'block';
     }
 
     function previewAdminPhotos(input) {
-        selectedPhotosBase64 = [];
-        const prev = document.getElementById('admPhotoPreview');
-        prev.innerHTML = "";
         if (!input.files || input.files.length === 0) return;
         Array.from(input.files).forEach(file => {
             const r = new FileReader();
@@ -408,15 +443,13 @@ products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, 
                     c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
                     const d = c.toDataURL('image/jpeg', 0.78);
                     selectedPhotosBase64.push(d.split(',')[1]);
-                    const im = document.createElement('img');
-                    im.src = d;
-                    im.style = "width:60px; height:60px; object-fit:cover; border-radius:6px; border:1px solid #ccc;";
-                    prev.appendChild(im);
+                    renderAdminPhotoPreviews();
                 };
                 img.src = e.target.result;
             };
             r.readAsDataURL(file);
         });
+        input.value = "";
     }
 
     async function saveAdminProduct() {
@@ -435,7 +468,7 @@ products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, 
                 action: editIndex === -1 ? "add" : "edit",
                 oldBrand: editIndex !== -1 ? products[editIndex].brand : "",
                 oldName: editIndex !== -1 ? products[editIndex].name : "",
-                existingImg: editIndex !== -1 ? (products[editIndex].imgs || [products[editIndex].img]).join(",") : "",
+                existingImg: currentExistingImgs.join(","),
                 category: document.getElementById('admCat').value.trim() || "General",
                 brand, name,
                 ml: document.getElementById('admMl').value.trim(),
@@ -450,38 +483,46 @@ products.push({ id: index + 1, category: cat, brand: brand, name: name, ml: ml, 
         setTimeout(() => loadFromGoogleSheet(), 2200);
     }
 
-
     async function toggleStock(idx) {
         const p = products[idx];
         const status = confirm(p.name + " ko 'Out of Stock' mark karein?\n(OK = Out of Stock, Cancel = In Stock)") ? "Out of Stock" : "In Stock";
         await fetch(ADMIN_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "stock", oldBrand: p.brand, oldName: p.name, stock: status }) });
         alert("Stock updated: " + status);
+        setTimeout(() => loadFromGoogleSheet(), 1500);
     }
 
- let galleryPhotos = [];
-let galleryIndex = 0;
+    async function deleteProduct(idx) {
+        const p = products[idx];
+        if (!confirm("Kya aap '" + p.name + "' ko hamesha ke liye DELETE karna chahte hain?")) return;
+        await fetch(ADMIN_SCRIPT_URL, { method: "POST", mode: "no-cors", headers: { "Content-Type": "text/plain" }, body: JSON.stringify({ action: "delete", oldBrand: p.brand, oldName: p.name }) });
+        alert("Product delete ho gaya!");
+        setTimeout(() => loadFromGoogleSheet(), 1500);
+    }
 
-function openPhotoViewer(photos, index = 0) {
-    galleryPhotos = photos;
-    galleryIndex = index;
-    showGalleryPhoto();
-    document.getElementById("photoViewer").style.display = "flex";
-}
+    let galleryPhotos = [];
+    let galleryIndex = 0;
 
-function showGalleryPhoto() {
-    document.getElementById("fullPhoto").src = galleryPhotos[galleryIndex];
-    document.getElementById("photoCounter").innerText =
-        (galleryIndex + 1) + " / " + galleryPhotos.length;
-}
+    function openPhotoViewer(photos, index = 0) {
+        galleryPhotos = photos;
+        galleryIndex = index;
+        showGalleryPhoto();
+        document.getElementById("photoViewer").style.display = "flex";
+    }
 
-function changePhoto(direction) {
-    galleryIndex = (galleryIndex + direction + galleryPhotos.length) % galleryPhotos.length;
-    showGalleryPhoto();
-}
+    function showGalleryPhoto() {
+        document.getElementById("fullPhoto").src = galleryPhotos[galleryIndex];
+        document.getElementById("photoCounter").innerText =
+            (galleryIndex + 1) + " / " + galleryPhotos.length;
+    }
 
-function closePhotoViewer() {
-    document.getElementById("photoViewer").style.display = "none";
-}   
+    function changePhoto(direction) {
+        galleryIndex = (galleryIndex + direction + galleryPhotos.length) % galleryPhotos.length;
+        showGalleryPhoto();
+    }
+
+    function closePhotoViewer() {
+        document.getElementById("photoViewer").style.display = "none";
+    }   
 </script>
     <div id="photoViewer" style="display:none;position:fixed;inset:0;background:#000;z-index:99999;align-items:center;justify-content:center;">
 
